@@ -1510,3 +1510,265 @@ double NormalizeLot(double lot)
    return NormalizeDouble(lot,2);
 }
 
+//======================================================
+// Runtime Order
+//======================================================
+
+struct RuntimeOrder
+{
+   int ticket;
+
+   int magic;
+
+   int type;
+
+   string symbol;
+
+   double lots;
+
+   double openPrice;
+
+   double stopLoss;
+
+   double takeProfit;
+
+   double profit;
+
+   double swap;
+
+   double commission;
+
+   double netProfit;
+
+   double currentPrice;
+
+   double pips;
+
+   datetime openTime;
+
+   bool isBuy;
+
+   bool isSell;
+
+   bool isProfit;
+};
+
+#define MAX_RUNTIME_ORDER 1000
+
+RuntimeOrder gOrders[MAX_RUNTIME_ORDER];
+
+int gOrderCount=0;
+
+/*
+------------------------------------------------------------
+
+Function:
+ResetRuntimeOrders
+
+Description:
+Clear runtime order database.
+
+Parameters:
+None.
+
+Returns:
+None.
+
+------------------------------------------------------------
+*/
+void ResetRuntimeOrders()
+{
+   ArrayInitialize(gOrders,0);
+
+   gOrderCount=0;
+}
+
+/*
+------------------------------------------------------------
+
+Function:
+AcceptCurrentOrder
+
+Description:
+Check whether selected order should be managed.
+
+Parameters:
+None.
+
+Returns:
+True if accepted.
+
+------------------------------------------------------------
+*/
+bool AcceptCurrentOrder()
+{
+   if(OrderType()!=OP_BUY &&
+      OrderType()!=OP_SELL)
+      return false;
+
+   if(SymbolFilter==SYMBOL_CURRENT &&
+      OrderSymbol()!=Symbol())
+      return false;
+
+   if(SymbolFilter==SYMBOL_GOLD_ONLY &&
+      !IsGold(OrderSymbol()))
+      return false;
+
+   if(UseMagicNumber &&
+      OrderMagicNumber()!=MagicNumber)
+      return false;
+
+   return true;
+}
+
+/*
+------------------------------------------------------------
+
+Function:
+SaveCurrentOrder
+
+Description:
+Copy selected order into runtime database.
+
+Parameters:
+index
+
+Returns:
+None.
+
+------------------------------------------------------------
+*/
+void SaveCurrentOrder(int index)
+{
+   RuntimeOrder &order=gOrders[index];
+
+   order.ticket=OrderTicket();
+
+   order.magic=OrderMagicNumber();
+
+   order.type=OrderType();
+
+   order.symbol=OrderSymbol();
+
+   order.lots=OrderLots();
+
+   order.openPrice=OrderOpenPrice();
+
+   order.stopLoss=OrderStopLoss();
+
+   order.takeProfit=OrderTakeProfit();
+
+   order.profit=OrderProfit();
+
+   order.swap=OrderSwap();
+
+   order.commission=OrderCommission();
+
+   order.netProfit=
+      order.profit+
+      order.swap+
+      order.commission;
+
+   order.openTime=OrderOpenTime();
+
+   order.isBuy=(OrderType()==OP_BUY);
+
+   order.isSell=(OrderType()==OP_SELL);
+
+   order.currentPrice=
+      order.isBuy?Bid:Ask;
+
+   if(order.isBuy)
+      order.pips=
+         PriceToPips(
+            Bid-order.openPrice);
+   else
+      order.pips=
+         PriceToPips(
+            order.openPrice-Ask);
+
+   order.isProfit=
+      (order.netProfit>0);
+}
+
+/*
+------------------------------------------------------------
+
+Function:
+ScanOrders
+
+Description:
+Scan all managed orders.
+
+Parameters:
+None.
+
+Returns:
+None.
+
+------------------------------------------------------------
+*/
+void ScanOrders()
+{
+   ResetRuntimeOrders();
+
+   for(int pos=OrdersTotal()-1;
+       pos>=0;
+       pos--)
+   {
+      if(!OrderSelect(
+            pos,
+            SELECT_BY_POS,
+            MODE_TRADES))
+         continue;
+
+      if(!AcceptCurrentOrder())
+         continue;
+
+      if(gOrderCount>=MAX_RUNTIME_ORDER)
+         break;
+
+      SaveCurrentOrder(gOrderCount);
+
+      gOrderCount++;
+   }
+}
+
+/*
+------------------------------------------------------------
+
+Function:
+FindRuntimeOrder
+
+Description:
+Find runtime order by ticket.
+
+Parameters:
+ticket
+
+Returns:
+Runtime index.
+
+------------------------------------------------------------
+*/
+int FindRuntimeOrder(int ticket)
+{
+   for(int i=0;i<gOrderCount;i++)
+   {
+      if(gOrders[i].ticket==ticket)
+         return i;
+   }
+
+   return -1;
+}
+
+void OnTick()
+{
+   RefreshEnvironment();
+
+   ScanOrders();
+
+   EvaluateRules();
+
+   UpdateDashboard();
+}
