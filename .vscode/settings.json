@@ -1,0 +1,9 @@
+{
+    "files.associations": {
+        "*.mq4": "cpp"
+    },
+    "editor.insertSpaces": true,
+    "editor.tabSize": 3,
+    "files.trimTrailingWhitespace": true,
+    "files.insertFinalNewline": true
+}

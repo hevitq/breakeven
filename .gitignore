@@ -1,0 +1,5 @@
+release/*
+*.ex4
+*.log
+*.tmp
+*.bak
